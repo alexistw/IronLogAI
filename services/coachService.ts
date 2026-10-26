@@ -1,4 +1,4 @@
-import { Exercise, UserProfile } from '../types';
+import { Exercise, ReportLanguage, UserProfile } from '../types';
 import { getExerciseEffectiveWeightKg, getExerciseFullName, getExerciseVolumeKg, getMonday } from '../utils';
 import { requestCoach } from './aiClient';
 
@@ -48,7 +48,7 @@ const getProfileWeightText = (profile: UserProfile) => {
   return `- Weight: ${profile.weightValue} kg`;
 };
 
-const buildWeekStats = (weekKey: string, weekExercises: Exercise[]): WeekStats => {
+const buildWeekStats = (weekKey: string, weekExercises: Exercise[], language: ReportLanguage): WeekStats => {
   const weekStart = new Date(weekKey);
   const totalSets = weekExercises.reduce((sum, ex) => sum + ex.sets, 0);
   const totalVolume = weekExercises.reduce((sum, ex) => sum + getExerciseVolumeKg(ex), 0);
@@ -89,7 +89,12 @@ const buildWeekStats = (weekKey: string, weekExercises: Exercise[]): WeekStats =
   };
 };
 
-const groupExercisesByWeek = (exercises: Exercise[], analysisStart: Date, weekCount: number) => {
+const groupExercisesByWeek = (
+  exercises: Exercise[],
+  analysisStart: Date,
+  weekCount: number,
+  language: ReportLanguage
+) => {
   const groupedByWeek = new Map<string, Exercise[]>();
 
   exercises.forEach(ex => {
@@ -104,7 +109,7 @@ const groupExercisesByWeek = (exercises: Exercise[], analysisStart: Date, weekCo
     const weekStart = new Date(analysisStart);
     weekStart.setDate(weekStart.getDate() + index * 7);
     const weekKey = getMonday(weekStart).toISOString();
-    return buildWeekStats(weekKey, groupedByWeek.get(weekKey) || []);
+    return buildWeekStats(weekKey, groupedByWeek.get(weekKey) || [], language);
   });
 };
 
@@ -216,10 +221,10 @@ const buildLongTermMovementInsights = (weeks: WeekStats[]) => {
     .join('\n');
 };
 
-const buildAnalysisSummary = (exercises: Exercise[], analysisStart: Date) => {
+const buildAnalysisSummary = (exercises: Exercise[], analysisStart: Date, language: ReportLanguage) => {
   // Keep the full calendar timeline. A week without workouts is meaningful
   // training data (zero sets and volume), rather than a gap to discard.
-  const allWeeks = groupExercisesByWeek(exercises, analysisStart, 8);
+  const allWeeks = groupExercisesByWeek(exercises, analysisStart, 8, language);
   const previousFourWeeks = allWeeks.slice(0, 4);
   const recentFourWeeks = allWeeks.slice(-4);
 
@@ -234,7 +239,8 @@ export const generateWeeklyAnalysis = async (
   focusWeekStart: Date,
   analysisStart: Date,
   analysisEnd: Date,
-  userProfile: UserProfile
+  userProfile: UserProfile,
+  language: ReportLanguage
 ): Promise<string> => {
   if (exercises.length === 0) {
     return "No workouts recorded in the selected analysis window.";
@@ -243,7 +249,7 @@ export const generateWeeklyAnalysis = async (
   const {
     previousFourWeekSummary,
     recentFourWeekSummary,
-  } = buildAnalysisSummary(exercises, analysisStart);
+  } = buildAnalysisSummary(exercises, analysisStart, language);
 
   const bodyInfo = [getProfileHeightText(userProfile), getProfileWeightText(userProfile)].join('\n');
 
@@ -284,7 +290,8 @@ Please provide:
   // Throws on failure rather than returning the error text as the report —
   // the caller persists whatever comes back, so a returned error message ended
   // up saved as that week's analysis until it was manually regenerated.
-  const { text, model } = await requestCoach('weekly-coach', prompt);
+  const task = language === 'en' ? 'weekly-coach-en' : 'weekly-coach';
+  const { text, model } = await requestCoach(task, prompt);
 
   // Appended client-side after the response, so the model never writes it and
   // it does not count toward the reply's word limit.

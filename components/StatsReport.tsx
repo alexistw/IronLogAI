@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Exercise, UserProfile } from '../types';
-import { getMonday, getWeekId, getExerciseEffectiveWeightKg, getExerciseVolumeKg, getExerciseFullName } from '../utils';
+import { Exercise, ReportLanguage, UserProfile } from '../types';
+import { getMonday, getWeekId, getExerciseEffectiveWeightKg, getExerciseVolumeKg, getExerciseFullName, getEquipmentDisplayLabel } from '../utils';
 import { generateWeeklyAnalysis } from '../services/coachService';
 import { describeAiError, formatAiErrorForLog } from '../services/aiClient';
 import { getStatsReportState, saveStatsReportState } from '../services/storageService';
 import {
   BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, CartesianGrid
 } from 'recharts';
-import { Sparkles, TrendingUp, CalendarDays, Loader2, Info, Sun, Dumbbell, Table2, AlertTriangle, RotateCcw } from 'lucide-react';
+import { Sparkles, TrendingUp, CalendarDays, Loader2, Sun, Dumbbell, Table2, AlertTriangle, RotateCcw } from 'lucide-react';
 import { Button } from './Button';
 
 interface StatsReportProps {
@@ -34,7 +34,9 @@ export const StatsReport: React.FC<StatsReportProps> = ({ exercises, userProfile
   );
   const [loading, setLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
-  const [showInfo, setShowInfo] = useState(false);
+  const [showLanguagePicker, setShowLanguagePicker] = useState(false);
+  // Language of the most recent attempt, so Retry repeats it without asking again.
+  const [lastLanguage, setLastLanguage] = useState<ReportLanguage>('zh');
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const touchDeltaRef = useRef({ x: 0, y: 0 });
   const SWIPE_THRESHOLD_PX = 50;
@@ -93,14 +95,18 @@ export const StatsReport: React.FC<StatsReportProps> = ({ exercises, userProfile
 
   const groupedStats = useMemo(() => {
     const groups: Record<string, {
+      name: string,
+      equipment: Exercise['equipment'],
       totalVolumeKg: number,
       weights: Record<string, { weightKg: number; reps: number }>
     }> = {};
 
     weeklyExercises.forEach(ex => {
+      // Grouped by the full name; equipment and name are kept apart for the
+      // two-line heading.
       const fullName = getExerciseFullName(ex);
       if (!groups[fullName]) {
-        groups[fullName] = { totalVolumeKg: 0, weights: {} };
+        groups[fullName] = { name: ex.name, equipment: ex.equipment, totalVolumeKg: 0, weights: {} };
       }
 
       const entryReps = ex.sets * ex.reps;
@@ -119,8 +125,10 @@ export const StatsReport: React.FC<StatsReportProps> = ({ exercises, userProfile
     });
 
     return Object.entries(groups)
-      .map(([name, data]) => ({
-        name,
+      .map(([fullName, data]) => ({
+        fullName,
+        name: data.name,
+        equipmentLabel: getEquipmentDisplayLabel(data.equipment),
         totalVolumeKg: data.totalVolumeKg,
         weights: Object.values(data.weights).sort((a, b) => b.weightKg - a.weightKg)
       }))
@@ -130,7 +138,9 @@ export const StatsReport: React.FC<StatsReportProps> = ({ exercises, userProfile
   const totalSets = weeklyExercises.reduce((acc, curr) => acc + curr.sets, 0);
   const totalVolume = weeklyExercises.reduce((acc, curr) => acc + getExerciseVolumeKg(curr), 0);
 
-  const handleGenerateReport = async () => {
+  const handleGenerateReport = async (language: ReportLanguage) => {
+    setShowLanguagePicker(false);
+    setLastLanguage(language);
     setLoading(true);
     setAiError(null);
 
@@ -140,7 +150,8 @@ export const StatsReport: React.FC<StatsReportProps> = ({ exercises, userProfile
         selectedWeekStart,
         analysisWindow.start,
         analysisEndDate,
-        userProfile
+        userProfile,
+        language
       );
       setAiReportsByWeek(prev => ({
         ...prev,
@@ -161,6 +172,15 @@ export const StatsReport: React.FC<StatsReportProps> = ({ exercises, userProfile
     newDate.setDate(selectedWeekStart.getDate() + (direction === 'next' ? 7 : -7));
     setSelectedWeekStart(newDate);
   };
+
+  useEffect(() => {
+    if (!showLanguagePicker) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowLanguagePicker(false);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [showLanguagePicker]);
 
   // The error belongs to one week's generation attempt, so don't let it follow
   // the user to a week they have not tried yet.
@@ -313,11 +333,16 @@ export const StatsReport: React.FC<StatsReportProps> = ({ exercises, userProfile
 
             <div className="divide-y divide-slate-800">
               {groupedStats.length > 0 ? (
-                groupedStats.map((exercise, idx) => (
-                  <div key={idx} className="p-5 hover:bg-slate-800/20 transition-colors">
-                    <div className="flex justify-between items-baseline mb-3">
-                      <h4 className="text-lg font-bold text-slate-200">{exercise.name}</h4>
-                      <span className="text-xs text-slate-500 font-mono">Vol: {Math.round(exercise.totalVolumeKg).toLocaleString()} kg</span>
+                groupedStats.map((exercise) => (
+                  <div key={exercise.fullName} className="p-5 hover:bg-slate-800/20 transition-colors">
+                    <div className="flex justify-between items-end gap-3 mb-3">
+                      <div className="min-w-0">
+                        {exercise.equipmentLabel && (
+                          <p className="text-xs font-semibold text-primary mb-0.5">{exercise.equipmentLabel}</p>
+                        )}
+                        <h4 className="text-lg font-bold text-slate-200">{exercise.name}</h4>
+                      </div>
+                      <span className="text-xs text-slate-500 font-mono shrink-0 mb-1">Vol: {Math.round(exercise.totalVolumeKg).toLocaleString()} kg</span>
                     </div>
 
                     <div className="space-y-2">
@@ -396,17 +421,11 @@ export const StatsReport: React.FC<StatsReportProps> = ({ exercises, userProfile
               <div className="flex items-center gap-2">
                 <Sparkles className="text-yellow-400" size={20} />
                 <h3 className="text-white font-bold text-lg">AI Coach Report</h3>
-                <button
-                  onClick={() => setShowInfo(!showInfo)}
-                  className="text-slate-500 hover:text-slate-300 transition-colors ml-1"
-                >
-                  <Info size={16} />
-                </button>
               </div>
               {analysisWindow.exercises.length > 0 && (
                 <Button
                   size="sm"
-                  onClick={handleGenerateReport}
+                  onClick={() => setShowLanguagePicker(true)}
                   disabled={loading}
                   className="bg-indigo-600 hover:bg-indigo-700 text-xs px-3 shadow-indigo-500/20"
                 >
@@ -414,13 +433,6 @@ export const StatsReport: React.FC<StatsReportProps> = ({ exercises, userProfile
                 </Button>
               )}
             </div>
-
-            {showInfo && (
-              <div className="bg-slate-800/80 p-3 rounded-lg border border-slate-600 mb-4 text-xs text-slate-300 relative z-20 animate-in fade-in slide-in-from-top-1">
-                <p className="font-semibold mb-1 text-white">Model Info:</p>
-                <p>Powered by <strong>Gemini 3.8 Flash</strong>.</p>
-              </div>
-            )}
 
             <div className="relative z-10 min-h-[100px]">
               {aiError && !loading && (
@@ -436,7 +448,7 @@ export const StatsReport: React.FC<StatsReportProps> = ({ exercises, userProfile
                     <Button
                       size="sm"
                       variant="secondary"
-                      onClick={handleGenerateReport}
+                      onClick={() => handleGenerateReport(lastLanguage)}
                       className="mt-2 text-xs px-3"
                     >
                       <RotateCcw size={14} />
@@ -468,6 +480,41 @@ export const StatsReport: React.FC<StatsReportProps> = ({ exercises, userProfile
             </div>
           </div>
         </>
+      )}
+
+      {showLanguagePicker && (
+        <div
+          className="fixed inset-0 z-[130] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200"
+          onClick={() => setShowLanguagePicker(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border border-slate-700 bg-card p-5 shadow-2xl animate-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-lg font-bold text-white mb-2">
+              報告語言 Report Language
+            </h3>
+            <p className="text-sm text-slate-300 mb-5">
+              請選擇 AI 報告的語言。<br />
+              Choose the language for the AI report.
+            </p>
+            <div className="grid grid-cols-2 gap-2 mb-3">
+              <Button onClick={() => handleGenerateReport('zh')}>
+                中文
+              </Button>
+              <Button onClick={() => handleGenerateReport('en')}>
+                English
+              </Button>
+            </div>
+            <Button
+              variant="secondary"
+              onClick={() => setShowLanguagePicker(false)}
+              className="w-full"
+            >
+              取消 Cancel
+            </Button>
+          </div>
+        </div>
       )}
     </div>
   );

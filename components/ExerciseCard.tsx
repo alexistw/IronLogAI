@@ -1,7 +1,7 @@
 import React from 'react';
 import { Exercise } from '../types';
 import { Trash2, Dumbbell, Repeat, Layers, Pencil, TrendingUp } from 'lucide-react';
-import { getExerciseEffectiveWeightKg, getExerciseFullName } from '../utils';
+import { getExerciseEffectiveWeightKg, getEquipmentDisplayLabel } from '../utils';
 
 interface ExerciseCardProps {
   exercise: Exercise;
@@ -12,6 +12,7 @@ interface ExerciseCardProps {
 
 export const ExerciseCard: React.FC<ExerciseCardProps> = ({ exercise, previousBest, onDelete, onEdit }) => {
   const totalWeightKg = Math.round(getExerciseEffectiveWeightKg(exercise) * 100) / 100;
+  const equipmentLabel = getEquipmentDisplayLabel(exercise.equipment);
 
   const formatShortDate = (dateStr: string) => {
     const d = new Date(dateStr + 'T00:00:00');
@@ -21,18 +22,23 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({ exercise, previousBe
   return (
     <div className="bg-card rounded-2xl p-4 mb-3 border border-slate-700/50 shadow-sm group">
       <div className="flex items-start justify-between gap-3 mb-1">
-        <div className="flex items-center gap-2 flex-wrap">
-          <h3 className="text-white font-semibold text-lg leading-tight">{getExerciseFullName(exercise)}</h3>
-          {(exercise.bodyweightMode === 'bw_plus') && (
-            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30 shrink-0">
-              BW+
-            </span>
+        <div className="min-w-0">
+          {equipmentLabel && (
+            <p className="text-xs font-semibold text-primary mb-0.5">{equipmentLabel}</p>
           )}
-          {(exercise.bodyweightMode === 'bw_minus' || (!exercise.bodyweightMode && exercise.assisted)) && (
-            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">
-              Assisted
-            </span>
-          )}
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="text-white font-semibold text-lg leading-tight">{exercise.name}</h3>
+            {(exercise.bodyweightMode === 'bw_plus') && (
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30 shrink-0">
+                BW+
+              </span>
+            )}
+            {(exercise.bodyweightMode === 'bw_minus' || (!exercise.bodyweightMode && exercise.assisted)) && (
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">
+                Assisted
+              </span>
+            )}
+          </div>
         </div>
         <div className="flex items-center gap-1 shrink-0 -mr-1">
           <button

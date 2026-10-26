@@ -1,6 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import type { EquipmentType, Exercise, WeightMode, WeightUnit } from "./types";
+import type { EquipmentType, Exercise, ReportLanguage, WeightMode, WeightUnit } from "./types";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -48,21 +48,36 @@ export const normalizeWeightUnit = (unit?: string): WeightUnit =>
 export const normalizeWeightMode = (mode?: string): WeightMode =>
   mode === 'single_hand' ? 'single_hand' : 'double_hand';
 
-export const EQUIPMENT_OPTIONS: { value: EquipmentType; label: string }[] = [
-  { value: 'machine', label: '器械' },
-  { value: 'dumbbell', label: '啞鈴' },
-  { value: 'barbell', label: '槓鈴' },
-  { value: 'cable', label: '繩索' },
+// `label` is what goes into the full exercise name; `englishLabel` is only
+// shown alongside it in the equipment picker.
+export const EQUIPMENT_OPTIONS: { value: EquipmentType; label: string; englishLabel: string }[] = [
+  { value: 'machine', label: '器械', englishLabel: 'Machine' },
+  { value: 'dumbbell', label: '啞鈴', englishLabel: 'Dumbbell' },
+  { value: 'barbell', label: '槓鈴', englishLabel: 'Barbell' },
+  { value: 'cable', label: '繩索', englishLabel: 'Cable' },
 ];
+
+// Bilingual label for display, e.g. "Dumbbell 啞鈴"; null for legacy records.
+export const getEquipmentDisplayLabel = (equipment?: EquipmentType): string | null => {
+  const option = EQUIPMENT_OPTIONS.find(o => o.value === equipment);
+  return option ? `${option.englishLabel} ${option.label}` : null;
+};
 
 export const isEquipmentType = (value: unknown): value is EquipmentType =>
   EQUIPMENT_OPTIONS.some(option => option.value === value);
 
-// Equipment label + user-entered name, e.g. "啞鈴臥推". Legacy records without
-// equipment fall back to the bare name.
-export const getExerciseFullName = (exercise: Pick<Exercise, 'name' | 'equipment'>): string => {
-  const label = EQUIPMENT_OPTIONS.find(option => option.value === exercise.equipment)?.label;
-  return label ? `${label}${exercise.name.trim()}` : exercise.name;
+// Equipment label + user-entered name: "啞鈴臥推" in Chinese, "Dumbbell Bench
+// Press" in English (which needs the space). Legacy records without equipment
+// fall back to the bare name.
+export const getExerciseFullName = (
+  exercise: Pick<Exercise, 'name' | 'equipment'>,
+  language: ReportLanguage = 'zh'
+): string => {
+  const option = EQUIPMENT_OPTIONS.find(o => o.value === exercise.equipment);
+  if (!option) return exercise.name;
+  return language === 'en'
+    ? `${option.englishLabel} ${exercise.name.trim()}`
+    : `${option.label}${exercise.name.trim()}`;
 };
 
 // Case/whitespace-insensitive key for matching the same movement across sessions.

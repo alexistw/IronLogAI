@@ -1,6 +1,7 @@
 export type WeightUnit = 'kg' | 'lb';
 export type WeightMode = 'single_hand' | 'double_hand';
 export type EquipmentType = 'machine' | 'dumbbell' | 'barbell' | 'cable';
+export type ReportLanguage = 'zh' | 'en';
 
 export interface Exercise {
   id: string;

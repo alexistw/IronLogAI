@@ -12,7 +12,7 @@ const APP_KEY = process.env.AI_APP_KEY;
 // report against a thinking model is genuinely slow — tens of seconds.
 const REQUEST_TIMEOUT_MS = 105_000;
 
-export type CoachTask = 'weekly-coach';
+export type CoachTask = 'weekly-coach' | 'weekly-coach-en';
 
 export class AiConfigError extends Error {
   readonly name = 'AiConfigError';

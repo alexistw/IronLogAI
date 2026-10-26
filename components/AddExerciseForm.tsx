@@ -256,26 +256,26 @@ export const AddExerciseForm: React.FC<AddExerciseFormProps> = ({ onAdd, onUpdat
             <label className="block text-primary text-xs font-bold uppercase tracking-wider mb-2 ml-1">
               Exercise Name 動作名稱
             </label>
-            <div className="flex gap-2">
-              <div className="relative w-[110px] shrink-0">
+            <div className="flex flex-col gap-2">
+              <div className="relative">
                 <select
                   value={equipment}
                   onChange={(e) => setEquipment(e.target.value as EquipmentType)}
-                  className="w-full appearance-none bg-slate-800 border border-slate-700 rounded-2xl pl-4 pr-9 py-4 text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all text-xl font-medium"
+                  className="w-full appearance-none bg-slate-800 border border-slate-700 rounded-2xl pl-5 pr-10 py-4 text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all text-xl font-medium"
                 >
-                  {equipment === '' && <option value="" disabled>—</option>}
-                  {EQUIPMENT_OPTIONS.map(({ value, label }) => (
-                    <option key={value} value={value}>{label}</option>
+                  {equipment === '' && <option value="" disabled>Equipment 器材</option>}
+                  {EQUIPMENT_OPTIONS.map(({ value, label, englishLabel }) => (
+                    <option key={value} value={value}>{englishLabel} {label}</option>
                   ))}
                 </select>
-                <ChevronDown size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <ChevronDown size={18} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               </div>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Bench Press"
-                className="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-2xl px-5 py-4 text-white placeholder:text-slate-500 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all text-xl font-medium"
+                className="w-full bg-slate-800 border border-slate-700 rounded-2xl px-5 py-4 text-white placeholder:text-slate-500 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all text-xl font-medium"
                 autoFocus
               />
             </div>
