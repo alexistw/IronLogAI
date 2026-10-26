@@ -8,7 +8,7 @@ compatibility_date = "2026-09-18"
 #   "anthropic"          -> Claude only
 #   "anthropic,gemini"   -> Claude, falling back to Gemini on transient failures
 #
-# Each provider/model is retried up to 2 times in place before the
+# Each provider/model gets up to 2 attempts (1 retry) in place before the
 # chain moves on, which absorbs Gemini's "model is overloaded" 503s. The model
 # chain below covers a model-specific incident. To cover a provider-wide Gemini
 # outage, set "gemini,anthropic" and add ANTHROPIC_API_KEY. A provider whose key

@@ -56,13 +56,14 @@ const json = (body: unknown, status: number, extra: Record<string, string>): Res
 const REQUEST_BUDGET_MS = 95_000;
 
 /**
- * Attempts per provider before moving to the next one in the chain.
+ * Attempts per model (first try included) before moving to the next candidate
+ * in the chain.
  *
- * Three attempts absorb short Gemini overload spikes. The shared deadline still
- * prevents slow or timed-out attempts from extending the request beyond the
- * user-facing budget.
+ * Two absorb a short Gemini overload spike without spending the whole budget on
+ * one model: a single attempt against a thinking model can run for tens of
+ * seconds, and the budget is shared with every fallback behind it.
  */
-const ATTEMPTS_PER_PROVIDER = 3;
+const ATTEMPTS_PER_MODEL = 2;
 
 const runChain = async (
   chain: ResolvedProvider[],
@@ -76,18 +77,15 @@ const runChain = async (
     if (Date.now() >= deadline) break;
 
     try {
-      const next = chain[index + 1];
-      const hasAlternateModel = next?.adapter.name === adapter.name;
       const candidatesLeft = chain.length - index;
       const candidateBudget = Math.floor((deadline - Date.now()) / candidatesLeft);
       const candidateDeadline = Math.min(deadline, Date.now() + candidateBudget);
       const candidateRequest = { ...request, deadline: candidateDeadline };
 
-      // When another model from the same provider follows, switch immediately
-      // after a transient failure. Divide the remaining wall-clock budget across
-      // candidates so a slow model cannot starve every fallback behind it.
+      // Divide the remaining wall-clock budget across candidates so a slow
+      // model cannot starve every fallback behind it.
       return await withRetry(() => adapter.complete(candidateRequest, config), {
-        attempts: hasAlternateModel ? 1 : ATTEMPTS_PER_PROVIDER,
+        attempts: ATTEMPTS_PER_MODEL,
         deadline: candidateDeadline,
         label: `${adapter.name}/${config.model}`,
       });

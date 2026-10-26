@@ -64,7 +64,7 @@ chars with a 4096 token cap. Hence:
 | Constant | Value | Where |
 |---|---|---|
 | `ATTEMPT_TIMEOUT_MS` | 45s | `providers/types.ts` |
-| `ATTEMPTS_PER_PROVIDER` | 2 | `index.ts` |
+| `ATTEMPTS_PER_MODEL` | 2 | `index.ts` |
 | `REQUEST_BUDGET_MS` | 95s | `index.ts` |
 | `REQUEST_TIMEOUT_MS` (app) | 105s | `services/aiClient.ts` |
 
