@@ -1,6 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import type { Exercise, WeightMode, WeightUnit } from "./types";
+import type { EquipmentType, Exercise, WeightMode, WeightUnit } from "./types";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -48,6 +48,27 @@ export const normalizeWeightUnit = (unit?: string): WeightUnit =>
 export const normalizeWeightMode = (mode?: string): WeightMode =>
   mode === 'single_hand' ? 'single_hand' : 'double_hand';
 
+export const EQUIPMENT_OPTIONS: { value: EquipmentType; label: string }[] = [
+  { value: 'machine', label: '器械' },
+  { value: 'dumbbell', label: '啞鈴' },
+  { value: 'barbell', label: '槓鈴' },
+  { value: 'cable', label: '繩索' },
+];
+
+export const isEquipmentType = (value: unknown): value is EquipmentType =>
+  EQUIPMENT_OPTIONS.some(option => option.value === value);
+
+// Equipment label + user-entered name, e.g. "啞鈴臥推". Legacy records without
+// equipment fall back to the bare name.
+export const getExerciseFullName = (exercise: Pick<Exercise, 'name' | 'equipment'>): string => {
+  const label = EQUIPMENT_OPTIONS.find(option => option.value === exercise.equipment)?.label;
+  return label ? `${label}${exercise.name.trim()}` : exercise.name;
+};
+
+// Case/whitespace-insensitive key for matching the same movement across sessions.
+export const getExerciseNameKey = (exercise: Pick<Exercise, 'name' | 'equipment'>): string =>
+  getExerciseFullName(exercise).trim().toLowerCase();
+
 export const getExerciseEffectiveWeightKg = (exercise: Pick<Exercise, 'weight' | 'weightUnit' | 'weightMode'>): number => {
   const unitMultiplier = exercise.weightUnit === 'lb' ? LB_TO_KG : 1;
   const handMultiplier = exercise.weightMode === 'single_hand' ? 2 : 1;
@@ -58,7 +79,7 @@ export const getExerciseVolumeKg = (exercise: Pick<Exercise, 'weight' | 'weightU
   return getExerciseEffectiveWeightKg(exercise) * exercise.sets * exercise.reps;
 };
 
-// Builds a map of exercise name → { weightKg, date } for the heaviest lift
+// Builds a map of full exercise name key (see getExerciseNameKey) → { weightKg, date } for the heaviest lift
 // from the most recent session before currentDay. O(n log n) once; O(1) per lookup.
 export const buildPreviousBestMap = (
   exercises: Exercise[],
@@ -72,7 +93,7 @@ export const buildPreviousBestMap = (
     .sort((a, b) => b.date.localeCompare(a.date));
 
   for (const ex of sorted) {
-    const name = ex.name.trim().toLowerCase();
+    const name = getExerciseNameKey(ex);
     const day = ex.date.split('T')[0];
     const existing = map.get(name);
 

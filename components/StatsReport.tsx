@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Exercise, UserProfile } from '../types';
-import { getMonday, getWeekId, getExerciseEffectiveWeightKg, getExerciseVolumeKg } from '../utils';
+import { getMonday, getWeekId, getExerciseEffectiveWeightKg, getExerciseVolumeKg, getExerciseFullName } from '../utils';
 import { generateWeeklyAnalysis } from '../services/coachService';
 import { describeAiError, formatAiErrorForLog } from '../services/aiClient';
 import { getStatsReportState, saveStatsReportState } from '../services/storageService';
@@ -98,23 +98,24 @@ export const StatsReport: React.FC<StatsReportProps> = ({ exercises, userProfile
     }> = {};
 
     weeklyExercises.forEach(ex => {
-      if (!groups[ex.name]) {
-        groups[ex.name] = { totalVolumeKg: 0, weights: {} };
+      const fullName = getExerciseFullName(ex);
+      if (!groups[fullName]) {
+        groups[fullName] = { totalVolumeKg: 0, weights: {} };
       }
 
       const entryReps = ex.sets * ex.reps;
       const effectiveWeightKg = Math.round(getExerciseEffectiveWeightKg(ex) * 100) / 100;
       const weightKey = String(effectiveWeightKg);
 
-      if (!groups[ex.name].weights[weightKey]) {
-        groups[ex.name].weights[weightKey] = {
+      if (!groups[fullName].weights[weightKey]) {
+        groups[fullName].weights[weightKey] = {
           weightKg: effectiveWeightKg,
           reps: 0,
         };
       }
 
-      groups[ex.name].weights[weightKey].reps += entryReps;
-      groups[ex.name].totalVolumeKg += getExerciseVolumeKg(ex);
+      groups[fullName].weights[weightKey].reps += entryReps;
+      groups[fullName].totalVolumeKg += getExerciseVolumeKg(ex);
     });
 
     return Object.entries(groups)

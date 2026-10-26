@@ -1,7 +1,7 @@
 import React from 'react';
 import { Exercise } from '../types';
 import { Trash2, Dumbbell, Repeat, Layers, Pencil, TrendingUp } from 'lucide-react';
-import { getExerciseEffectiveWeightKg } from '../utils';
+import { getExerciseEffectiveWeightKg, getExerciseFullName } from '../utils';
 
 interface ExerciseCardProps {
   exercise: Exercise;
@@ -22,7 +22,7 @@ export const ExerciseCard: React.FC<ExerciseCardProps> = ({ exercise, previousBe
     <div className="bg-card rounded-2xl p-4 mb-3 border border-slate-700/50 shadow-sm group">
       <div className="flex items-start justify-between gap-3 mb-1">
         <div className="flex items-center gap-2 flex-wrap">
-          <h3 className="text-white font-semibold text-lg leading-tight">{exercise.name}</h3>
+          <h3 className="text-white font-semibold text-lg leading-tight">{getExerciseFullName(exercise)}</h3>
           {(exercise.bodyweightMode === 'bw_plus') && (
             <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30 shrink-0">
               BW+

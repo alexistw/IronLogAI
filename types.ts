@@ -1,9 +1,11 @@
 export type WeightUnit = 'kg' | 'lb';
 export type WeightMode = 'single_hand' | 'double_hand';
+export type EquipmentType = 'machine' | 'dumbbell' | 'barbell' | 'cable';
 
 export interface Exercise {
   id: string;
-  name: string;
+  name: string; // user-entered movement name, without the equipment prefix
+  equipment?: EquipmentType; // absent on legacy records logged before this field existed
   sets: number;
   reps: number;
   weight: number;

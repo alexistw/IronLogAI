@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from './Button';
-import { Plus, X, Trash2, Layers, Repeat, Dumbbell, ChevronLeft } from 'lucide-react';
-import { cn, LB_TO_KG } from '../utils';
-import { Exercise, UserProfile, WeightMode, WeightUnit } from '../types';
+import { Plus, X, Trash2, Layers, Repeat, Dumbbell, ChevronLeft, ChevronDown } from 'lucide-react';
+import { cn, LB_TO_KG, EQUIPMENT_OPTIONS } from '../utils';
+import { EquipmentType, Exercise, UserProfile, WeightMode, WeightUnit } from '../types';
 
 interface ExerciseFormData {
   name: string;
+  equipment?: EquipmentType;
   sets: number;
   reps: number;
   weight: number;
@@ -41,6 +42,10 @@ interface SetRow {
 export const AddExerciseForm: React.FC<AddExerciseFormProps> = ({ onAdd, onUpdate, initialExercise, userProfile, onClose }) => {
   const isEditMode = !!initialExercise;
   const [name, setName] = useState(initialExercise?.name ?? '');
+  // '' only occurs when editing a legacy record that has no equipment yet.
+  const [equipment, setEquipment] = useState<EquipmentType | ''>(
+    initialExercise ? (initialExercise.equipment ?? '') : 'machine'
+  );
   const [bodyweightMode, setBodyweightMode] = useState<'normal' | 'bw_plus' | 'bw_minus'>(
     initialExercise?.bodyweightMode ?? (initialExercise?.assisted ? 'bw_minus' : 'normal')
   );
@@ -93,6 +98,7 @@ export const AddExerciseForm: React.FC<AddExerciseFormProps> = ({ onAdd, onUpdat
   useEffect(() => {
     if (!initialExercise) return;
     setName(initialExercise.name);
+    setEquipment(initialExercise.equipment ?? '');
     setBodyweightMode(initialExercise.bodyweightMode ?? (initialExercise.assisted ? 'bw_minus' : 'normal'));
     setBarWeight(String(initialExercise.unloadedBarWeight ?? 0));
     setBarWeightUnit(initialExercise.unloadedBarWeightUnit ?? 'kg');
@@ -155,6 +161,7 @@ export const AddExerciseForm: React.FC<AddExerciseFormProps> = ({ onAdd, onUpdat
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name) return;
+    const selectedEquipment = equipment || undefined;
 
     const dataToAdd = rows.map(row => {
       const inputWeight = Number(row.weight) || 0;
@@ -168,6 +175,7 @@ export const AddExerciseForm: React.FC<AddExerciseFormProps> = ({ onAdd, onUpdat
           : Math.max(0, Math.round((bw - addedKg) * 100) / 100);
         return {
           name,
+          equipment: selectedEquipment,
           sets: Number(row.sets) || 1,
           reps: Number(row.reps) || 0,
           weight: effectiveKg,
@@ -183,6 +191,7 @@ export const AddExerciseForm: React.FC<AddExerciseFormProps> = ({ onAdd, onUpdat
 
       return {
         name,
+        equipment: selectedEquipment,
         sets: Number(row.sets) || 1,
         reps: Number(row.reps) || 0,
         weight: normalizeToKgTotal(inputWeight, row.weightUnit, weightMode, inputBarWeight, barWeightUnit),
@@ -202,6 +211,7 @@ export const AddExerciseForm: React.FC<AddExerciseFormProps> = ({ onAdd, onUpdat
       onUpdate({
         ...initialExercise,
         name: firstRow.name,
+        equipment: firstRow.equipment,
         sets: firstRow.sets,
         reps: firstRow.reps,
         weight: firstRow.weight,
@@ -246,14 +256,29 @@ export const AddExerciseForm: React.FC<AddExerciseFormProps> = ({ onAdd, onUpdat
             <label className="block text-primary text-xs font-bold uppercase tracking-wider mb-2 ml-1">
               Exercise Name 動作名稱
             </label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Bench Press"
-              className="w-full bg-slate-800 border border-slate-700 rounded-2xl px-5 py-4 text-white placeholder:text-slate-500 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all text-xl font-medium"
-              autoFocus
-            />
+            <div className="flex gap-2">
+              <div className="relative w-[110px] shrink-0">
+                <select
+                  value={equipment}
+                  onChange={(e) => setEquipment(e.target.value as EquipmentType)}
+                  className="w-full appearance-none bg-slate-800 border border-slate-700 rounded-2xl pl-4 pr-9 py-4 text-white focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all text-xl font-medium"
+                >
+                  {equipment === '' && <option value="" disabled>—</option>}
+                  {EQUIPMENT_OPTIONS.map(({ value, label }) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+                <ChevronDown size={18} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              </div>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Bench Press"
+                className="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-2xl px-5 py-4 text-white placeholder:text-slate-500 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all text-xl font-medium"
+                autoFocus
+              />
+            </div>
           </div>
 
           {/* Bodyweight Mode Toggle */}

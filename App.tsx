@@ -87,6 +87,7 @@ export default function App() {
 
   const handleAddExercise = (newExercisesData: {
     name: string;
+    equipment?: Exercise['equipment'];
     sets: number;
     reps: number;
     weight: number;
@@ -107,6 +108,7 @@ export default function App() {
     const newExercises: Exercise[] = newExercisesData.map((data, index) => ({
       id: generateId() + index,
       name: data.name,
+      equipment: data.equipment,
       sets: data.sets,
       reps: data.reps,
       weight: data.weight,
@@ -162,6 +164,7 @@ export default function App() {
 
   const handleUpdateExercise = (updatedExercise: Exercise, additionalExercisesData: {
     name: string;
+    equipment?: Exercise['equipment'];
     sets: number;
     reps: number;
     weight: number;
@@ -182,6 +185,7 @@ export default function App() {
     const additionalExercises: Exercise[] = additionalExercisesData.map((data, index) => ({
       id: generateId() + index,
       name: data.name,
+      equipment: data.equipment,
       sets: data.sets,
       reps: data.reps,
       weight: data.weight,

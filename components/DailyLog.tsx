@@ -1,7 +1,7 @@
 import React, { useMemo, useRef } from 'react';
 import { Exercise } from '../types';
 import { ExerciseCard } from './ExerciseCard';
-import { isSameDay, DAYS_OF_WEEK, getExerciseVolumeKg, buildPreviousBestMap } from '../utils';
+import { isSameDay, DAYS_OF_WEEK, getExerciseVolumeKg, buildPreviousBestMap, getExerciseNameKey } from '../utils';
 import { ChevronLeft, ChevronRight, Calendar } from 'lucide-react';
 
 interface DailyLogProps {
@@ -143,7 +143,7 @@ export const DailyLog: React.FC<DailyLogProps> = ({
             <ExerciseCard
               key={ex.id}
               exercise={ex}
-              previousBest={previousBestMap.get(ex.name.trim().toLowerCase()) ?? null}
+              previousBest={previousBestMap.get(getExerciseNameKey(ex)) ?? null}
               onDelete={onDeleteExercise}
               onEdit={onEditExercise}
             />

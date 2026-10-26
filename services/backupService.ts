@@ -9,7 +9,7 @@ import {
   saveStatsReportState,
   saveUserProfile,
 } from './storageService';
-import { generateId, normalizeWeightMode, normalizeWeightUnit } from '../utils';
+import { generateId, isEquipmentType, normalizeWeightMode, normalizeWeightUnit } from '../utils';
 
 // Serialization layer for backup/restore.
 //
@@ -84,6 +84,7 @@ const sanitizeExercise = (raw: any): Exercise | null => {
   return {
     id: typeof raw.id === 'string' && raw.id !== '' ? raw.id : generateId(),
     name: raw.name,
+    equipment: isEquipmentType(raw.equipment) ? raw.equipment : undefined,
     sets: raw.sets,
     reps: raw.reps,
     weight: raw.weight,

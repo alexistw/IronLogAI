@@ -1,5 +1,5 @@
 import { Exercise, UserProfile } from '../types';
-import { getExerciseEffectiveWeightKg, getExerciseVolumeKg, getMonday } from '../utils';
+import { getExerciseEffectiveWeightKg, getExerciseFullName, getExerciseVolumeKg, getMonday } from '../utils';
 import { requestCoach } from './aiClient';
 
 const formatWeekLabel = (date: Date) =>
@@ -58,9 +58,11 @@ const buildWeekStats = (weekKey: string, weekExercises: Exercise[]): WeekStats =
     const volumeKg = getExerciseVolumeKg(ex);
     const totalReps = ex.sets * ex.reps;
     const weightKey = String(weightKg);
+    // Group by equipment + name so e.g. 啞鈴臥推 and 槓鈴臥推 are tracked separately.
+    const fullName = getExerciseFullName(ex);
 
-    if (!acc[ex.name]) {
-      acc[ex.name] = {
+    if (!acc[fullName]) {
+      acc[fullName] = {
         sets: 0,
         reps: 0,
         topWeightKg: 0,
@@ -70,11 +72,11 @@ const buildWeekStats = (weekKey: string, weekExercises: Exercise[]): WeekStats =
       };
     }
 
-    acc[ex.name].sets += ex.sets;
-    acc[ex.name].reps += totalReps;
-    acc[ex.name].topWeightKg = Math.max(acc[ex.name].topWeightKg, weightKg);
-    acc[ex.name].volumeKg += volumeKg;
-    acc[ex.name].weightToReps.set(weightKey, (acc[ex.name].weightToReps.get(weightKey) || 0) + totalReps);
+    acc[fullName].sets += ex.sets;
+    acc[fullName].reps += totalReps;
+    acc[fullName].topWeightKg = Math.max(acc[fullName].topWeightKg, weightKg);
+    acc[fullName].volumeKg += volumeKg;
+    acc[fullName].weightToReps.set(weightKey, (acc[fullName].weightToReps.get(weightKey) || 0) + totalReps);
     return acc;
   }, {});
 
@@ -282,5 +284,9 @@ Please provide:
   // Throws on failure rather than returning the error text as the report —
   // the caller persists whatever comes back, so a returned error message ended
   // up saved as that week's analysis until it was manually regenerated.
-  return requestCoach('weekly-coach', prompt);
+  const { text, model } = await requestCoach('weekly-coach', prompt);
+
+  // Appended client-side after the response, so the model never writes it and
+  // it does not count toward the reply's word limit.
+  return `${text.trimEnd()}\n\n— Model: ${model ?? 'unknown'}`;
 };

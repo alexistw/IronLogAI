@@ -69,12 +69,19 @@ export const formatAiErrorForLog = (error: unknown): string => {
 
 interface CoachResponse {
   text?: string;
+  model?: string;
   error?: string;
+}
+
+export interface CoachResult {
+  text: string;
+  /** Model that actually answered (after any proxy fallback), when reported. */
+  model?: string;
 }
 
 export const isAiConfigured = (): boolean => Boolean(PROXY_URL);
 
-export const requestCoach = async (task: CoachTask, prompt: string): Promise<string> => {
+export const requestCoach = async (task: CoachTask, prompt: string): Promise<CoachResult> => {
   if (!PROXY_URL) {
     throw new AiConfigError('AI 服務尚未設定（缺少 AI_PROXY_URL）。');
   }
@@ -141,5 +148,8 @@ export const requestCoach = async (task: CoachTask, prompt: string): Promise<str
     throw new AiRequestError('AI 沒有回傳內容。', response.status);
   }
 
-  return data.text;
+  return {
+    text: data.text,
+    model: typeof data.model === 'string' && data.model.trim() ? data.model.trim() : undefined,
+  };
 };
