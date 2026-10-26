@@ -81,7 +81,14 @@ export const anthropicAdapter: ProviderAdapter = {
       : '';
 
     if (!text.trim()) {
-      throw new ProviderError('Empty response from Anthropic', 'anthropic', 502, true);
+      throw new ProviderError(
+        'Empty response from Anthropic',
+        'anthropic',
+        502,
+        true,
+        undefined,
+        'EMPTY_RESPONSE'
+      );
     }
 
     return { text, provider: 'anthropic', model: data?.model ?? model };

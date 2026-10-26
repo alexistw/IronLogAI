@@ -418,7 +418,7 @@ export const StatsReport: React.FC<StatsReportProps> = ({ exercises, userProfile
             {showInfo && (
               <div className="bg-slate-800/80 p-3 rounded-lg border border-slate-600 mb-4 text-xs text-slate-300 relative z-20 animate-in fade-in slide-in-from-top-1">
                 <p className="font-semibold mb-1 text-white">Model Info:</p>
-                <p>Powered by <strong>Gemini 3 Flash Preview</strong>.</p>
+                <p>Powered by <strong>Gemini 3.8 Flash</strong>.</p>
               </div>
             )}
 

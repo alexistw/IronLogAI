@@ -27,6 +27,8 @@ export class ConfigError extends Error {}
  * on a retryable failure, so one vendor having a bad day is not an outage.
  *
  * Per-provider model override: AI_MODEL_ANTHROPIC / AI_MODEL_OPENAI / AI_MODEL_GEMINI.
+ * Each override may be a comma-separated model chain. This is useful when one
+ * model is temporarily overloaded but the provider itself is still available.
  */
 export const resolveProviderChain = (env: Record<string, string | undefined>): ResolvedProvider[] => {
   const raw = (env.AI_PROVIDER ?? 'gemini').split(',').map(s => s.trim()).filter(Boolean);
@@ -51,14 +53,25 @@ export const resolveProviderChain = (env: Record<string, string | undefined>): R
       continue;
     }
 
-    chain.push({
-      adapter,
-      config: {
-        apiKey,
-        model: env[`AI_MODEL_${name.toUpperCase()}`] ?? adapter.defaultModel,
-        options: { effort: env.ANTHROPIC_EFFORT ?? 'low' },
-      },
-    });
+    const models = (env[`AI_MODEL_${name.toUpperCase()}`] ?? adapter.defaultModel)
+      .split(',')
+      .map(model => model.trim())
+      .filter(Boolean);
+
+    if (models.length === 0) {
+      throw new ConfigError(`Model chain for ${name} is empty`);
+    }
+
+    for (const model of [...new Set(models)]) {
+      chain.push({
+        adapter,
+        config: {
+          apiKey,
+          model,
+          options: { effort: env.ANTHROPIC_EFFORT ?? 'low' },
+        },
+      });
+    }
   }
 
   if (chain.length === 0) {

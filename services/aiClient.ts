@@ -26,7 +26,9 @@ export class AiRequestError extends Error {
     /** HTTP status from the proxy, when the failure came back as a response. */
     readonly status?: number,
     /** The proxy's own (English, bounded) error text, for logs only. */
-    readonly detail?: string
+    readonly detail?: string,
+    /** Stable machine-readable reason supplied by the proxy. */
+    readonly code?: string
   ) {
     super(message);
   }
@@ -54,8 +56,9 @@ export const describeAiError = (error: unknown): string => {
 export const formatAiErrorForLog = (error: unknown): string => {
   if (error instanceof AiRequestError) {
     const status = error.status === undefined ? '' : ` [${error.status}]`;
+    const code = error.code ? ` [${error.code}]` : '';
     const detail = error.detail ? ` (${error.detail})` : '';
-    return `${error.name}${status}: ${error.message}${detail}`;
+    return `${error.name}${status}${code}: ${error.message}${detail}`;
   }
   if (error instanceof Error) {
     return `${error.name}: ${error.message}`;
@@ -71,6 +74,7 @@ interface CoachResponse {
   text?: string;
   model?: string;
   error?: string;
+  code?: string;
 }
 
 export interface CoachResult {
@@ -126,21 +130,27 @@ export const requestCoach = async (task: CoachTask, prompt: string): Promise<Coa
     const detail = data?.error;
 
     if (response.status === 429) {
-      throw new AiRequestError('請求太頻繁，請稍後再試。', 429, detail);
+      throw new AiRequestError('請求太頻繁，請稍後再試。', 429, detail, data?.code);
     }
     if (response.status === 422) {
-      throw new AiRequestError('AI 無法處理這次請求，請稍後再試。', 422, detail);
+      throw new AiRequestError('AI 無法處理這次請求，請稍後再試。', 422, detail, data?.code);
     }
     // The proxy already retried transient upstream failures before giving up,
     // so surface this as "busy" rather than leaking the vendor's raw status
     // (e.g. "Upstream gemini error (503)") into the report area.
     if (response.status === 502 || response.status === 503 || response.status === 504) {
-      throw new AiRequestError('AI 服務暫時忙線，請稍後再試。', response.status, detail);
+      throw new AiRequestError(
+        'AI 服務暫時忙線，請稍後再試。',
+        response.status,
+        detail,
+        data?.code
+      );
     }
     throw new AiRequestError(
       detail ?? `AI 服務錯誤（${response.status}）。`,
       response.status,
-      detail
+      detail,
+      data?.code
     );
   }
 

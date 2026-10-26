@@ -58,11 +58,11 @@ const REQUEST_BUDGET_MS = 95_000;
 /**
  * Attempts per provider before moving to the next one in the chain.
  *
- * Two, not three: a single attempt against a thinking model can legitimately
- * run for tens of seconds, so three of them cannot fit in any budget the user
- * is willing to wait for — and each extra attempt costs real quota.
+ * Three attempts absorb short Gemini overload spikes. The shared deadline still
+ * prevents slow or timed-out attempts from extending the request beyond the
+ * user-facing budget.
  */
-const ATTEMPTS_PER_PROVIDER = 2;
+const ATTEMPTS_PER_PROVIDER = 3;
 
 const runChain = async (
   chain: ResolvedProvider[],
@@ -70,21 +70,31 @@ const runChain = async (
   deadline: number
 ) => {
   let lastError: unknown;
+  const failures: string[] = [];
 
-  for (const { adapter, config } of chain) {
+  for (const [index, { adapter, config }] of chain.entries()) {
     if (Date.now() >= deadline) break;
 
     try {
-      // Retry the same provider first: an overloaded-model 503 is usually gone
-      // within a second, and re-asking the same vendor is cheaper and keeps
-      // report tone consistent compared with hopping to another one.
-      return await withRetry(() => adapter.complete(request, config), {
-        attempts: ATTEMPTS_PER_PROVIDER,
-        deadline,
-        label: adapter.name,
+      const next = chain[index + 1];
+      const hasAlternateModel = next?.adapter.name === adapter.name;
+      const candidatesLeft = chain.length - index;
+      const candidateBudget = Math.floor((deadline - Date.now()) / candidatesLeft);
+      const candidateDeadline = Math.min(deadline, Date.now() + candidateBudget);
+      const candidateRequest = { ...request, deadline: candidateDeadline };
+
+      // When another model from the same provider follows, switch immediately
+      // after a transient failure. Divide the remaining wall-clock budget across
+      // candidates so a slow model cannot starve every fallback behind it.
+      return await withRetry(() => adapter.complete(candidateRequest, config), {
+        attempts: hasAlternateModel ? 1 : ATTEMPTS_PER_PROVIDER,
+        deadline: candidateDeadline,
+        label: `${adapter.name}/${config.model}`,
       });
     } catch (err) {
       lastError = err;
+      const status = err instanceof ProviderError ? err.status : 'unknown';
+      failures.push(`${adapter.name}/${config.model}:${status}`);
       // Only fall through on transient failures. A refusal or content-filter
       // block is a real answer — retrying another vendor just burns money.
       if (err instanceof ProviderError && !err.retryable) throw err;
@@ -94,6 +104,16 @@ const runChain = async (
 
   if (lastError === undefined) {
     throw new Error('Provider chain exhausted before any attempt was made');
+  }
+  if (lastError instanceof ProviderError) {
+    throw new ProviderError(
+      `AI candidates failed [${failures.join(', ')}]`,
+      lastError.provider,
+      lastError.status,
+      lastError.retryable,
+      lastError.retryAfterMs,
+      lastError.code
+    );
   }
   throw lastError;
 };
@@ -204,7 +224,7 @@ export default {
               : err.status >= 500 || err.status === 408
                 ? 502
                 : 500;
-        return json({ error: err.message }, status, cors);
+        return json({ error: err.message, code: err.code }, status, cors);
       }
       return json({ error: 'AI request failed' }, 500, cors);
     }

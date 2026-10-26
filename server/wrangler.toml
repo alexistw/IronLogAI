@@ -8,17 +8,18 @@ compatibility_date = "2026-09-18"
 #   "anthropic"          -> Claude only
 #   "anthropic,gemini"   -> Claude, falling back to Gemini on transient failures
 #
-# Each provider is now retried up to 3 times in place (see withRetry) before the
-# chain moves on, which absorbs Gemini's "model is overloaded" 503s. A single
-# entry still has no fallback, so a sustained Gemini outage remains an outage —
-# set "gemini,anthropic" and add ANTHROPIC_API_KEY to cover that case. A
-# provider whose key is unset is skipped, so listing one early costs nothing.
+# Each provider/model is retried up to 2 times in place before the
+# chain moves on, which absorbs Gemini's "model is overloaded" 503s. The model
+# chain below covers a model-specific incident. To cover a provider-wide Gemini
+# outage, set "gemini,anthropic" and add ANTHROPIC_API_KEY. A provider whose key
+# is unset is skipped, so listing one early costs nothing.
 AI_PROVIDER = "gemini"
 
 # Per-provider model override (optional — each adapter has a sensible default).
+# Comma-separated models form a fallback chain under the same provider/API key.
 # AI_MODEL_ANTHROPIC = "claude-opus-5"
 # AI_MODEL_OPENAI    = "gpt-4.1-mini"
-# AI_MODEL_GEMINI    = "gemini-3.6-flash"
+AI_MODEL_GEMINI = "gemini-3.8-flash,gemini-3.7-flash,gemini-3.5-flash-lite"
 
 # Anthropic-only: thinking depth / spend. low | medium | high | xhigh | max
 ANTHROPIC_EFFORT = "low"

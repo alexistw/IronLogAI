@@ -55,7 +55,14 @@ export const openaiAdapter: ProviderAdapter = {
     const text = typeof choice?.message?.content === 'string' ? choice.message.content : '';
 
     if (!text.trim()) {
-      throw new ProviderError('Empty response from OpenAI', 'openai', 502, true);
+      throw new ProviderError(
+        'Empty response from OpenAI',
+        'openai',
+        502,
+        true,
+        undefined,
+        'EMPTY_RESPONSE'
+      );
     }
 
     return { text, provider: 'openai', model: data?.model ?? model };

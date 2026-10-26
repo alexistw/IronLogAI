@@ -7,6 +7,13 @@
 
 export type ProviderName = 'anthropic' | 'openai' | 'gemini';
 
+export type ProviderErrorCode =
+  | 'UPSTREAM_503'
+  | 'EMPTY_RESPONSE'
+  | 'MALFORMED_RESPONSE'
+  | 'UPSTREAM_TIMEOUT'
+  | 'UPSTREAM_ERROR';
+
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
@@ -62,7 +69,9 @@ export class ProviderError extends Error {
     readonly status: number,
     readonly retryable: boolean,
     /** Honour the upstream's own backoff hint when it sends one. */
-    readonly retryAfterMs?: number
+    readonly retryAfterMs?: number,
+    /** Stable machine-readable reason returned by the worker. */
+    readonly code: ProviderErrorCode = 'UPSTREAM_ERROR'
   ) {
     super(message);
   }
@@ -78,7 +87,7 @@ const MAX_BACKOFF_MS = 4_000;
  * Per-attempt ceiling.
  *
  * Sized against measured behaviour, not intuition: a *trivial* prompt to
- * gemini-3.6-flash took ~11s server-side (`server-timing: dur=10977`) because
+ * gemini-3.8-flash can take tens of seconds server-side (`server-timing: dur=10977`) because
  * thinking is on by default, and a full coach prompt is 24k chars with a 4096
  * token cap. An earlier 20s value here aborted healthy requests and then
  * retried them, tripling quota burn for nothing.
@@ -117,7 +126,14 @@ export const postJson = async (
     const remaining = options.deadline - Date.now();
     if (remaining <= 0) {
       // Not retryable: more attempts cannot fit, and the chain should stop too.
-      throw new ProviderError('Request budget exhausted', provider, 504, false);
+      throw new ProviderError(
+        'Request budget exhausted',
+        provider,
+        504,
+        false,
+        undefined,
+        'UPSTREAM_TIMEOUT'
+      );
     }
     timeoutMs = Math.min(timeoutMs, remaining);
   }
@@ -140,7 +156,9 @@ export const postJson = async (
       aborted ? 'Upstream request timed out' : 'Upstream request failed',
       provider,
       504,
-      true
+      true,
+      undefined,
+      aborted ? 'UPSTREAM_TIMEOUT' : 'UPSTREAM_ERROR'
     );
   }
   clearTimeout(timer);
@@ -167,14 +185,22 @@ export const postJson = async (
       provider,
       response.status,
       retryable,
-      retryAfterMs
+      retryAfterMs,
+      response.status === 503 ? 'UPSTREAM_503' : 'UPSTREAM_ERROR'
     );
   }
 
   try {
     return JSON.parse(raw);
   } catch {
-    throw new ProviderError(`Malformed ${provider} response`, provider, 502, true);
+    throw new ProviderError(
+      `Malformed ${provider} response`,
+      provider,
+      502,
+      true,
+      undefined,
+      'MALFORMED_RESPONSE'
+    );
   }
 };
 

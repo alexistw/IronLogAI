@@ -11,8 +11,8 @@ const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 export const geminiAdapter: ProviderAdapter = {
   name: 'gemini',
-  // Matches the model the app shipped with before the proxy existed.
-  defaultModel: 'gemini-3.6-flash',
+  // Use a stable production model; preview endpoints are more prone to capacity errors.
+  defaultModel: 'gemini-3.8-flash',
   apiKeyEnvVar: 'GEMINI_API_KEY',
 
   async complete(request: ChatRequest, config: ProviderConfig): Promise<ChatResult> {
@@ -65,7 +65,9 @@ export const geminiAdapter: ProviderAdapter = {
         `Empty response from Gemini${finish ? ` (${finish})` : ''}`,
         'gemini',
         deterministic ? 422 : 502,
-        !deterministic
+        !deterministic,
+        undefined,
+        'EMPTY_RESPONSE'
       );
     }
 
