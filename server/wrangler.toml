@@ -22,7 +22,7 @@ AI_PROVIDER = "gemini,anthropic,openai"
 # is an official unversioned alias (bare "flash" 404s).
 AI_MODEL_ANTHROPIC = "claude-opus-5,claude-sonnet-5"
 # AI_MODEL_OPENAI  = "<sol model id>,<luna model id>"   # TODO: exact IDs
-AI_MODEL_GEMINI = "gemini-flash-latest"
+AI_MODEL_GEMINI = "gemini-4-hydrogen,gemini-flash-latest"
 
 # Anthropic-only: thinking depth / spend. low | medium | high | xhigh | max
 ANTHROPIC_EFFORT = "low"

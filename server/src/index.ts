@@ -95,7 +95,7 @@ const runChain = async (
       failures.push(`${adapter.name}/${config.model}:${status}`);
       // Only fall through on transient failures. A refusal or content-filter
       // block is a real answer — retrying another vendor just burns money.
-      if (err instanceof ProviderError && !err.retryable) throw err;
+      if (err instanceof ProviderError && !err.retryable && !err.tryNextModel) throw err;
       console.warn(`[chain] ${adapter.name} failed, trying next`, err);
     }
   }

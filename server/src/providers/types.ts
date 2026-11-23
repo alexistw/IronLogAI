@@ -71,7 +71,12 @@ export class ProviderError extends Error {
     /** Honour the upstream's own backoff hint when it sends one. */
     readonly retryAfterMs?: number,
     /** Stable machine-readable reason returned by the worker. */
-    readonly code: ProviderErrorCode = 'UPSTREAM_ERROR'
+    readonly code: ProviderErrorCode = 'UPSTREAM_ERROR',
+    /**
+     * Not worth retrying on the same model, but the next chain candidate may
+     * succeed (e.g. one model ran out of output tokens).
+     */
+    readonly tryNextModel: boolean = false
   ) {
     super(message);
   }

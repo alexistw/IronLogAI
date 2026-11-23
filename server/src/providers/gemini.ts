@@ -9,14 +9,30 @@ import {
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
+/**
+ * Gemini 4 ignores temperature / top_p / top_k and defaults to HIGH thinking,
+ * whose reasoning tokens count against maxOutputTokens. Pinning MEDIUM keeps
+ * latency in line with what 3.8 Flash's default gave us.
+ * (thinkingBudget and MINIMAL are 400s on this generation.)
+ */
+const GEMINI_4 = /^gemini-4-/;
+
+/**
+ * Extra output tokens reserved for Gemini 4's reasoning. Even at MEDIUM it can
+ * spend the task's whole cap thinking and return an empty MAX_TOKENS answer.
+ * The visible reply is still bounded by the prompt's word limit.
+ */
+const GEMINI_4_THINKING_HEADROOM = 8192;
+
 export const geminiAdapter: ProviderAdapter = {
   name: 'gemini',
   // Use a stable production model; preview endpoints are more prone to capacity errors.
-  defaultModel: 'gemini-3.8-flash',
+  defaultModel: 'gemini-4-hydrogen',
   apiKeyEnvVar: 'GEMINI_API_KEY',
 
   async complete(request: ChatRequest, config: ProviderConfig): Promise<ChatResult> {
     const model = config.model;
+    const isGemini4 = GEMINI_4.test(model);
 
     const body: Record<string, unknown> = {
       // Gemini calls the assistant turn "model".
@@ -25,8 +41,12 @@ export const geminiAdapter: ProviderAdapter = {
         parts: [{ text: m.content }],
       })),
       generationConfig: {
-        maxOutputTokens: request.maxTokens,
-        ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
+        maxOutputTokens: isGemini4 ? request.maxTokens + GEMINI_4_THINKING_HEADROOM : request.maxTokens,
+        ...(isGemini4
+          ? { thinkingConfig: { thinkingLevel: 'MEDIUM' } }
+          : request.temperature !== undefined
+            ? { temperature: request.temperature }
+            : {}),
       },
     };
 
@@ -61,13 +81,16 @@ export const geminiAdapter: ProviderAdapter = {
       // outcome, not a blip — retrying it just pays for the same answer again.
       const finish = candidate?.finishReason;
       const deterministic = finish === 'MAX_TOKENS' || finish === 'SAFETY' || finish === 'RECITATION';
+      // MAX_TOKENS is specific to this model's token use, though, so a
+      // different model in the chain may still answer.
       throw new ProviderError(
         `Empty response from Gemini${finish ? ` (${finish})` : ''}`,
         'gemini',
         deterministic ? 422 : 502,
         !deterministic,
         undefined,
-        'EMPTY_RESPONSE'
+        'EMPTY_RESPONSE',
+        finish === 'MAX_TOKENS'
       );
     }
 
