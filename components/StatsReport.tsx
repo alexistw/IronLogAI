@@ -7,6 +7,8 @@ import { getStatsReportState, saveStatsReportState } from '../services/storageSe
 import {
   BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, CartesianGrid
 } from 'recharts';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { Sparkles, TrendingUp, CalendarDays, Loader2, Sun, Dumbbell, Table2, AlertTriangle, RotateCcw } from 'lucide-react';
 import { Button } from './Button';
 
@@ -465,8 +467,9 @@ export const StatsReport: React.FC<StatsReportProps> = ({ exercises, userProfile
                   <div className="h-4 bg-slate-700 rounded w-5/6"></div>
                 </div>
               ) : aiReport ? (
-                <div className="prose prose-invert prose-sm">
-                  <p className="text-slate-300 leading-relaxed whitespace-pre-wrap">{aiReport}</p>
+                <div className="prose prose-invert prose-sm max-w-none text-slate-300 leading-relaxed prose-headings:text-white prose-strong:text-white prose-table:block prose-table:overflow-x-auto">
+                  {/* AI responses arrive as Markdown; render it instead of showing raw symbols. */}
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{aiReport}</ReactMarkdown>
                 </div>
               ) : aiError ? null : analysisWindow.exercises.length === 0 ? (
                 <p className="text-slate-500 text-sm italic">
