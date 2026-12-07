@@ -107,10 +107,12 @@ worker, not the app.
 These are the things that make a naive "just swap the URL" abstraction break:
 
 - **Anthropic** rejects `temperature` with a 400 on the current model generation
-  (Opus 5, Sonnet 5, Opus 4.7/4.8, Fable 5). The adapter drops it by model.
-  Thinking is on by default; spend is dialled with `output_config.effort`
-  (`ANTHROPIC_EFFORT`, default `low`) rather than disabled. A safety decline
-  arrives as **HTTP 200** with `stop_reason: "refusal"`.
+  (Opus 5.5/5, Sonnet 5.5/5, Haiku 5.5, Opus 4.7/4.8, Fable 5). The adapter
+  drops it by model. Thinking is on by default (and can't be disabled on
+  Opus 5.5); spend is dialled with `output_config.effort` (`ANTHROPIC_EFFORT`,
+  default `low`) rather than disabled. A safety decline arrives as **HTTP 200**
+  with `stop_reason: "refusal"`; on Opus 5.5/5 and Sonnet 5.5 the adapter sends
+  `fallbacks: "default"` so the API reroutes most declines server-side first.
 - **OpenAI** reasoning-era models take `max_completion_tokens` and reject
   `temperature`; older chat models take `max_tokens`. Selected by model prefix.
 - **Gemini** calls the assistant turn `model`, puts the system prompt in

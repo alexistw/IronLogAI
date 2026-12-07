@@ -15,18 +15,26 @@ const API_VERSION = '2023-06-01';
  * generation — sending temperature to these returns a 400, not a warning.
  * Older models still accept it, so the guard is by model, not blanket.
  */
-const SAMPLING_REMOVED = /^claude-(fable-5|mythos-5|opus-5|opus-4-8|opus-4-7|sonnet-5)/;
+const SAMPLING_REMOVED = /^claude-(fable-5|mythos-5|opus-5|opus-4-8|opus-4-7|sonnet-5|haiku-5)/;
 
 /** `output_config.effort` errors on pre-4.6 models; only send it where it exists. */
-const SUPPORTS_EFFORT = /^claude-(fable-5|mythos-5|opus-5|opus-4-8|opus-4-7|opus-4-6|sonnet-5|sonnet-4-6)/;
+const SUPPORTS_EFFORT = /^claude-(fable-5|mythos-5|opus-5|opus-4-8|opus-4-7|opus-4-6|sonnet-5|sonnet-4-6|haiku-5)/;
+
+/**
+ * Models that accept the server-side refusal fallback. With `fallbacks: "default"`
+ * the API reroutes a safety decline to a suitable model instead of returning
+ * stop_reason "refusal" — the check below still handles the case where it can't.
+ */
+const SUPPORTS_SERVER_FALLBACK = /^claude-(fable-5-1|opus-5-5|opus-5|sonnet-5-5)(?!-?\d)/;
+const SERVER_FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
 const VALID_EFFORT = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
 
 export const anthropicAdapter: ProviderAdapter = {
   name: 'anthropic',
-  // Opus 5 is the default; set AI_MODEL to claude-sonnet-5 or claude-haiku-4-5
+  // Opus 5.5 is the default; set AI_MODEL to claude-sonnet-5-5 or claude-haiku-5-5
   // if you want to trade capability for cost on this workload.
-  defaultModel: 'claude-opus-5',
+  defaultModel: 'claude-opus-5-5',
   apiKeyEnvVar: 'ANTHROPIC_API_KEY',
 
   async complete(request: ChatRequest, config: ProviderConfig): Promise<ChatResult> {
@@ -52,13 +60,20 @@ export const anthropicAdapter: ProviderAdapter = {
       body.output_config = { effort };
     }
 
+    const headers: Record<string, string> = {
+      'x-api-key': config.apiKey,
+      'anthropic-version': API_VERSION,
+    };
+
+    if (SUPPORTS_SERVER_FALLBACK.test(model)) {
+      body.fallbacks = 'default';
+      headers['anthropic-beta'] = SERVER_FALLBACK_BETA;
+    }
+
     const data = await postJson(
       'anthropic',
       config.baseUrl ?? API_URL,
-      {
-        'x-api-key': config.apiKey,
-        'anthropic-version': API_VERSION,
-      },
+      headers,
       body,
       { deadline: request.deadline }
     );

@@ -20,7 +20,7 @@ AI_PROVIDER = "gemini,anthropic,openai"
 # is not retryable, so it stops the whole chain instead of falling through.
 # Anthropic has no bare "opus"/"sonnet" alias; Gemini's "gemini-flash-latest"
 # is an official unversioned alias (bare "flash" 404s).
-AI_MODEL_ANTHROPIC = "claude-opus-5,claude-sonnet-5"
+AI_MODEL_ANTHROPIC = "claude-opus-5-5,claude-sonnet-5-5"
 # AI_MODEL_OPENAI  = "<sol model id>,<luna model id>"   # TODO: exact IDs
 AI_MODEL_GEMINI = "gemini-4-hydrogen,gemini-flash-latest"
 
