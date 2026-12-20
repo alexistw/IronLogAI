@@ -51,7 +51,12 @@ export const deleteExercise = (id: string): void => {
 
 // One-time migration: tag pull-up related exercises logged before BW mode existed
 // and recompute weight as (bodyWeight - assistanceKg).
+// Guarded by a flag so it runs at most once: re-running it on records the user
+// has since edited would treat the effective weight as assistance and invert the values.
+const PULLUP_MIGRATION_FLAG_KEY = 'ironlog_migration_pullup_bw_minus_v1';
+
 export const migrateAssistPullUpsToBwMinus = (): void => {
+  if (localStorage.getItem(PULLUP_MIGRATION_FLAG_KEY)) return;
   const exercises = getExercises();
   const profile = getUserProfile();
   const bodyWeightKg = profile.weightValue !== null
@@ -61,7 +66,9 @@ export const migrateAssistPullUpsToBwMinus = (): void => {
   const PULLUP_PATTERN = /引體向上/;
   let changed = false;
   const migrated = exercises.map(ex => {
-    const needsMigration = !ex.bodyweightMode || (ex.bodyweightMode === 'bw_minus' && ex.assistanceWeight === undefined);
+    // Records that already carry BW-mode input were saved by the current form — never touch them.
+    const hasBwInput = ex.assistanceWeight !== undefined || ex.assistanceWeightInput !== undefined;
+    const needsMigration = !hasBwInput && (!ex.bodyweightMode || ex.bodyweightMode === 'bw_minus');
     if (!PULLUP_PATTERN.test(ex.name) || !needsMigration) return ex;
     changed = true;
     const assistanceKg = Math.round(getExerciseEffectiveWeightKg(ex) * 100) / 100;
@@ -83,6 +90,7 @@ export const migrateAssistPullUpsToBwMinus = (): void => {
   if (changed) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
   }
+  localStorage.setItem(PULLUP_MIGRATION_FLAG_KEY, '1');
 };
 
 export const clearAllData = (): void => {

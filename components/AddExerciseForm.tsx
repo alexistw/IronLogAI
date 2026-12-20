@@ -18,6 +18,7 @@ interface ExerciseFormData {
   unloadedBarWeight?: number;
   unloadedBarWeightUnit?: WeightUnit;
   assisted?: boolean;
+  bodyweightMode?: Exercise['bodyweightMode'];
   assistanceWeight?: number;
   assistanceWeightInput?: number;
   assistanceWeightUnitInput?: WeightUnit;
@@ -38,6 +39,9 @@ interface SetRow {
   weight: string;
   weightUnit: WeightUnit;
 }
+
+// True for BW+ / BW− records (including legacy `assisted` records without bodyweightMode).
+const isBodyweightExercise = (ex: Exercise) => !!ex.bodyweightMode || !!ex.assisted;
 
 export const AddExerciseForm: React.FC<AddExerciseFormProps> = ({ onAdd, onUpdate, initialExercise, userProfile, onClose }) => {
   const isEditMode = !!initialExercise;
@@ -70,11 +74,11 @@ export const AddExerciseForm: React.FC<AddExerciseFormProps> = ({ onAdd, onUpdat
       sets: initialExercise ? String(initialExercise.sets) : '',
       reps: initialExercise ? String(initialExercise.reps) : '',
       weight: initialExercise
-        ? String(initialExercise.assisted
+        ? String(isBodyweightExercise(initialExercise)
             ? (initialExercise.assistanceWeightInput ?? 0)
             : (initialExercise.plateWeightInput ?? initialExercise.weight))
         : '',
-      weightUnit: initialExercise?.assisted
+      weightUnit: initialExercise && isBodyweightExercise(initialExercise)
         ? (initialExercise.assistanceWeightUnitInput ?? 'kg')
         : (initialExercise?.plateWeightUnitInput ?? initialExercise?.weightUnit ?? 'kg'),
     }
@@ -107,10 +111,10 @@ export const AddExerciseForm: React.FC<AddExerciseFormProps> = ({ onAdd, onUpdat
       id: '1',
       sets: String(initialExercise.sets),
       reps: String(initialExercise.reps),
-      weight: String(initialExercise.assisted
+      weight: String(isBodyweightExercise(initialExercise)
         ? (initialExercise.assistanceWeightInput ?? 0)
         : (initialExercise.plateWeightInput ?? initialExercise.weight)),
-      weightUnit: initialExercise.assisted
+      weightUnit: isBodyweightExercise(initialExercise)
         ? (initialExercise.assistanceWeightUnitInput ?? 'kg')
         : (initialExercise.plateWeightUnitInput ?? initialExercise.weightUnit),
     }]);
@@ -222,6 +226,13 @@ export const AddExerciseForm: React.FC<AddExerciseFormProps> = ({ onAdd, onUpdat
         plateCalculationMode: firstRow.plateCalculationMode,
         unloadedBarWeight: firstRow.unloadedBarWeight,
         unloadedBarWeightUnit: firstRow.unloadedBarWeightUnit,
+        // Explicitly overwrite bodyweight fields so the chosen mode is persisted
+        // (and cleared when switching back to normal).
+        bodyweightMode: firstRow.bodyweightMode,
+        assisted: firstRow.assisted,
+        assistanceWeight: firstRow.assistanceWeight,
+        assistanceWeightInput: firstRow.assistanceWeightInput,
+        assistanceWeightUnitInput: firstRow.assistanceWeightUnitInput,
       }, additionalRows);
       onClose();
       return;
