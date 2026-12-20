@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Tab, Exercise, UserProfile } from './types';
-import { getExercises, deleteExercise, getUserProfile, saveUserProfile, migrateAssistPullUpsToBwMinus } from './services/storageService';
+import { getExercises, deleteExercise, getUserProfile, saveUserProfile, migrateAssistPullUpsToBwMinus, replaceAllExercises } from './services/storageService';
+import { startCloudSync } from './services/syncService';
 import { DailyLog } from './components/DailyLog';
 import { StatsReport } from './components/StatsReport';
 import { BackupSection } from './components/BackupSection';
@@ -30,9 +31,12 @@ export default function App() {
 
   // Load data on mount
   useEffect(() => {
+    // Subscribe before the migration so a migrated log is uploaded too.
+    const stopSync = startCloudSync();
     migrateAssistPullUpsToBwMinus();
     setExercises(getExercises());
     setUserProfile(getUserProfile());
+    return stopSync;
   }, []);
 
   const handleProfileNumberChange = (
@@ -136,7 +140,7 @@ export default function App() {
     setExercises(prev => {
       const updated = [...prev, ...newExercises];
       // Sync to local storage with the full new list to avoid race conditions in loop
-      localStorage.setItem('ironlog_exercises', JSON.stringify(updated));
+      replaceAllExercises(updated);
       return updated;
     });
   };
@@ -210,7 +214,7 @@ export default function App() {
         ...prev.map(ex => ex.id === updatedExercise.id ? updatedExercise : ex),
         ...additionalExercises,
       ];
-      localStorage.setItem('ironlog_exercises', JSON.stringify(updated));
+      replaceAllExercises(updated);
       return updated;
     });
     setEditingExercise(null);

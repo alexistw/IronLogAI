@@ -34,6 +34,16 @@ ALLOWED_ORIGINS = "capacitor://localhost,https://localhost,http://localhost:3000
 #   wrangler secret put ANTHROPIC_API_KEY
 #   wrangler secret put OPENAI_API_KEY
 #   wrangler secret put APP_SHARED_SECRET   (optional)
+#   wrangler secret put SYNC_KEY            (app -> /v1/sync, write only)
+#   wrangler secret put MUSE_API_KEY        (Muse -> /v1/*, read only)
+
+# Training-log storage for the Muse API (/v1/*). Without this binding the /v1
+# routes answer 503 and the AI coach keeps working. Create the namespace with
+#   npx wrangler kv namespace create IRONLOG_DATA
+# then uncomment and paste the id it prints.
+# [[kv_namespaces]]
+# binding = "IRONLOG_DATA"
+# id = "<namespace id>"
 
 # Per-IP rate limiting. The worker uses this binding when present and skips
 # rate limiting entirely when absent. VERIFY THE CURRENT SYNTAX against

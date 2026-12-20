@@ -1,6 +1,18 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import type { EquipmentType, Exercise, ReportLanguage, WeightMode, WeightUnit } from "./types";
+import type { EquipmentType, Exercise, WeightMode, WeightUnit } from "./types";
+import { EQUIPMENT_OPTIONS, getExerciseEffectiveWeightKg, getExerciseFullName } from "./shared/exercise";
+
+// The pure exercise math lives in shared/ so the worker computes the Muse API
+// exactly as the app does. Re-exported so existing imports keep working.
+export {
+  LB_TO_KG,
+  EQUIPMENT_OPTIONS,
+  isEquipmentType,
+  getExerciseFullName,
+  getExerciseEffectiveWeightKg,
+  getExerciseVolumeKg,
+} from "./shared/exercise";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -40,22 +52,11 @@ export const isSameDay = (d1: Date, d2: Date): boolean => {
   );
 };
 
-export const LB_TO_KG = 0.45359237;
-
 export const normalizeWeightUnit = (unit?: string): WeightUnit =>
   unit === 'lb' ? 'lb' : 'kg';
 
 export const normalizeWeightMode = (mode?: string): WeightMode =>
   mode === 'single_hand' ? 'single_hand' : 'double_hand';
-
-// `label` is what goes into the full exercise name; `englishLabel` is only
-// shown alongside it in the equipment picker.
-export const EQUIPMENT_OPTIONS: { value: EquipmentType; label: string; englishLabel: string }[] = [
-  { value: 'machine', label: '器械', englishLabel: 'Machine' },
-  { value: 'dumbbell', label: '啞鈴', englishLabel: 'Dumbbell' },
-  { value: 'barbell', label: '槓鈴', englishLabel: 'Barbell' },
-  { value: 'cable', label: '繩索', englishLabel: 'Cable' },
-];
 
 // Bilingual label for display, e.g. "Dumbbell 啞鈴"; null for legacy records.
 export const getEquipmentDisplayLabel = (equipment?: EquipmentType): string | null => {
@@ -63,36 +64,9 @@ export const getEquipmentDisplayLabel = (equipment?: EquipmentType): string | nu
   return option ? `${option.englishLabel} ${option.label}` : null;
 };
 
-export const isEquipmentType = (value: unknown): value is EquipmentType =>
-  EQUIPMENT_OPTIONS.some(option => option.value === value);
-
-// Equipment label + user-entered name: "啞鈴臥推" in Chinese, "Dumbbell Bench
-// Press" in English (which needs the space). Legacy records without equipment
-// fall back to the bare name.
-export const getExerciseFullName = (
-  exercise: Pick<Exercise, 'name' | 'equipment'>,
-  language: ReportLanguage = 'zh'
-): string => {
-  const option = EQUIPMENT_OPTIONS.find(o => o.value === exercise.equipment);
-  if (!option) return exercise.name;
-  return language === 'en'
-    ? `${option.englishLabel} ${exercise.name.trim()}`
-    : `${option.label}${exercise.name.trim()}`;
-};
-
 // Case/whitespace-insensitive key for matching the same movement across sessions.
 export const getExerciseNameKey = (exercise: Pick<Exercise, 'name' | 'equipment'>): string =>
   getExerciseFullName(exercise).trim().toLowerCase();
-
-export const getExerciseEffectiveWeightKg = (exercise: Pick<Exercise, 'weight' | 'weightUnit' | 'weightMode'>): number => {
-  const unitMultiplier = exercise.weightUnit === 'lb' ? LB_TO_KG : 1;
-  const handMultiplier = exercise.weightMode === 'single_hand' ? 2 : 1;
-  return exercise.weight * unitMultiplier * handMultiplier;
-};
-
-export const getExerciseVolumeKg = (exercise: Pick<Exercise, 'weight' | 'weightUnit' | 'weightMode' | 'sets' | 'reps'>): number => {
-  return getExerciseEffectiveWeightKg(exercise) * exercise.sets * exercise.reps;
-};
 
 // Builds a map of full exercise name key (see getExerciseNameKey) → { weightKg, date } for the heaviest lift
 // from the most recent session before currentDay. O(n log n) once; O(1) per lookup.

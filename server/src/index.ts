@@ -6,8 +6,9 @@ import {
   withRetry,
 } from './providers';
 import { TASKS, isKnownTask } from './tasks';
+import { MuseEnv, handleV1 } from './museApi';
 
-export interface Env extends Record<string, unknown> {
+export interface Env extends Record<string, unknown>, MuseEnv {
   AI_PROVIDER?: string;
   ANTHROPIC_API_KEY?: string;
   OPENAI_API_KEY?: string;
@@ -29,8 +30,8 @@ const DEFAULT_ORIGINS = [
 
 const corsHeaders = (origin: string | null, allowed: string[]): Record<string, string> => {
   const headers: Record<string, string> = {
-    'access-control-allow-methods': 'POST, OPTIONS',
-    'access-control-allow-headers': 'content-type, x-app-key',
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'access-control-allow-headers': 'content-type, x-app-key, x-sync-key',
     'access-control-max-age': '86400',
     vary: 'Origin',
   };
@@ -133,6 +134,23 @@ export default {
 
     if (request.method === 'GET' && url.pathname === '/health') {
       return json({ ok: true }, 200, cors);
+    }
+
+    // Training-log API for Muse and the app's sync (see museApi.ts). Muse calls
+    // server-to-server and sends no Origin; a browser from elsewhere is refused.
+    if (url.pathname.startsWith('/v1/')) {
+      if (origin && !allowed.includes(origin)) {
+        return json({ error: 'Origin not allowed', code: 'origin_not_allowed' }, 403, cors);
+      }
+      if (env.RATE_LIMITER) {
+        const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
+        const { success } = await env.RATE_LIMITER.limit({ key: ip });
+        if (!success) {
+          return json({ error: 'Too many requests', code: 'rate_limited' }, 429, cors);
+        }
+      }
+      const response = await handleV1(request, env, url, (body, status) => json(body, status, cors));
+      if (response) return response;
     }
 
     if (request.method !== 'POST' || url.pathname !== '/coach') {

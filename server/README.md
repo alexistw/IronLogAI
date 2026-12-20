@@ -35,6 +35,49 @@ npm run deploy
 Then set `AI_PROXY_URL` in the app's `.env.local` to the deployed URL and rebuild
 the app.
 
+## Training-log API for Muse (`/v1/*`)
+
+A read-only HTTPS API that lets an external coach agent (Meta Muse) read the
+training log and body metrics. Spec: `GET /v1/openapi.json` (public).
+
+| Route | Auth | What |
+|---|---|---|
+| `GET /v1/coach/focus?lang=zh\|en` | `X-API-Key` | Focus items, data rules, output rules — what the in-app coach is told to analyze |
+| `GET /v1/coach/data?week=YYYY-MM-DD` | `X-API-Key` | 8 calendar weeks aggregated per week, plus `promptText`: the exact text the in-app coach receives |
+| `GET /v1/workouts?from=&to=` | `X-API-Key` | Individual entries |
+| `GET /v1/profile` | `X-API-Key` | Height, body weight |
+| `POST /v1/sync` | `X-Sync-Key` | The app uploads its whole log here on every save. Not in the spec |
+
+JSON in and out; errors are an HTTP status plus `{"error", "code"}`.
+
+**Where the data comes from.** The app's log lives in on-device localStorage.
+`services/syncService.ts` uploads the full log after each change (debounced,
+retried, resumed on next launch if offline), and the worker keeps one snapshot
+in KV. Muse therefore sees whatever the phone last uploaded; `syncedAt` says
+when. KV is eventually consistent, so a read from another region can lag a
+fresh save by up to about a minute.
+
+**One format, two coaches.** `shared/coachData.ts` builds the weekly summary,
+the data rules and the focus items for both the in-app AI coach and this API.
+Change the coaching brief there and both follow.
+
+**Two keys, on purpose.** `MUSE_API_KEY` only reads; `SYNC_KEY` only writes.
+`SYNC_KEY` ships inside the app bundle (`IRONLOG_SYNC_KEY`), which is acceptable
+while the app is single-user. Before distributing the app, replace it with
+per-device credentials: anyone who unzips a public build could overwrite the log.
+
+Setup:
+
+```bash
+npx wrangler kv namespace create IRONLOG_DATA   # paste the id into wrangler.toml
+wrangler secret put SYNC_KEY                    # any long random string
+wrangler secret put MUSE_API_KEY                # another one; give this to Muse
+npm run deploy
+```
+
+Then set `IRONLOG_SYNC_KEY` (= `SYNC_KEY`) in the app's `.env.local` and
+rebuild. Rotating `MUSE_API_KEY` is one `wrangler secret put`; no app release.
+
 ## Switching providers
 
 Edit `AI_PROVIDER` in `wrangler.toml` and redeploy:

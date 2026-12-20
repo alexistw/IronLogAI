@@ -4,6 +4,9 @@
 //
 // System prompts live here rather than in the app so tone, language and length
 // can be retuned by redeploying the worker, with no App Store review cycle.
+// The wording itself is in shared/coachData.ts, which the Muse API serves too.
+import type { ReportLanguage } from '../../types';
+import { COACH_INTERPRETATION_RULES, COACH_ROLE, coachOutputRules } from '../../shared/coachData';
 
 export interface TaskDefinition {
   system: string;
@@ -14,18 +17,13 @@ export interface TaskDefinition {
 
 // The weekly coach comes in one variant per report language. Everything but
 // the language rule is shared so the two reports stay comparable.
-const weeklyCoach = (languageRule: string): TaskDefinition => ({
+const weeklyCoach = (language: ReportLanguage): TaskDefinition => ({
   system: [
-    'You are a strength training coach reviewing a lifter\'s workout log.',
-    'All loads given to you are normalized to total kilograms (effective weight).',
-    'Movement tags: [BW+] = bodyweight plus added weight (heavier = stronger).',
-    '[BW-] = bodyweight minus assistance (heavier logged weight = less assistance = improvement).',
+    COACH_ROLE,
+    ...COACH_INTERPRETATION_RULES,
     '',
     'Output rules:',
-    `- ${languageRule}`,
-    '- Use short paragraphs or bullet points.',
-    '- Stay under 280 words.',
-    '- Be motivating, concrete and practical. No filler, no disclaimers.',
+    ...coachOutputRules(language).map(rule => `- ${rule}`),
   ].join('\n'),
   maxTokens: 4096,
   temperature: 0.7,
@@ -33,10 +31,8 @@ const weeklyCoach = (languageRule: string): TaskDefinition => ({
 });
 
 export const TASKS: Record<string, TaskDefinition> = {
-  'weekly-coach': weeklyCoach('Write in Traditional Chinese (Taiwan).'),
-  'weekly-coach-en': weeklyCoach(
-    'Write in English. If a movement name contains non-English words, translate it into English.'
-  ),
+  'weekly-coach': weeklyCoach('zh'),
+  'weekly-coach-en': weeklyCoach('en'),
 };
 
 export const isKnownTask = (task: string): task is keyof typeof TASKS =>

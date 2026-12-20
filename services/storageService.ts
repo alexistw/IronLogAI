@@ -17,10 +17,35 @@ export type StoredStatsReportState = {
   aiReports: StoredStatsReportEntry[];
 };
 
+// Fired after any write to the training log or the body profile — the data
+// the cloud sync uploads. AI report state is local-only and does not fire it.
+type DataChangeListener = () => void;
+const dataChangeListeners = new Set<DataChangeListener>();
+
+export const onTrainingDataChanged = (listener: DataChangeListener): (() => void) => {
+  dataChangeListeners.add(listener);
+  return () => dataChangeListeners.delete(listener);
+};
+
+const notifyTrainingDataChanged = () => {
+  dataChangeListeners.forEach(listener => {
+    try {
+      listener();
+    } catch (e) {
+      console.error('Training data listener failed', e);
+    }
+  });
+};
+
+const writeExercises = (exercises: Exercise[]): void => {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(exercises));
+  notifyTrainingDataChanged();
+};
+
 export const saveExercise = (exercise: Exercise): void => {
   const exercises = getExercises();
   exercises.push(exercise);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(exercises));
+  writeExercises(exercises);
 };
 
 export const getExercises = (): Exercise[] => {
@@ -46,7 +71,7 @@ export const getExercises = (): Exercise[] => {
 
 export const deleteExercise = (id: string): void => {
   const exercises = getExercises().filter(ex => ex.id !== id);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(exercises));
+  writeExercises(exercises);
 };
 
 // One-time migration: tag pull-up related exercises logged before BW mode existed
@@ -88,13 +113,14 @@ export const migrateAssistPullUpsToBwMinus = (): void => {
     };
   });
   if (changed) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+    writeExercises(migrated);
   }
   localStorage.setItem(PULLUP_MIGRATION_FLAG_KEY, '1');
 };
 
 export const clearAllData = (): void => {
   localStorage.removeItem(STORAGE_KEY);
+  notifyTrainingDataChanged();
 };
 
 export const getUserProfile = (): UserProfile => {
@@ -170,6 +196,7 @@ export const saveUserProfile = (profile: UserProfile): void => {
   };
 
   localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(normalized));
+  notifyTrainingDataChanged();
 };
 
 export const getStatsReportState = (): StoredStatsReportState => {
@@ -213,8 +240,9 @@ export const saveStatsReportState = (state: StoredStatsReportState): void => {
   localStorage.setItem(STATS_REPORT_STATE_KEY, JSON.stringify(state));
 };
 
-// Bulk write used by backup restore. Callers are responsible for sanitizing
-// entries first; getExercises() still normalizes units on the way back out.
+// Bulk write of the whole log, used by add/edit and by backup restore. Callers
+// are responsible for sanitizing entries first; getExercises() still normalizes
+// units on the way back out.
 export const replaceAllExercises = (exercises: Exercise[]): void => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(exercises));
+  writeExercises(exercises);
 };
